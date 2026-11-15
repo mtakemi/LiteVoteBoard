@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} - {{ site_name }}{% endblock %}
+{% block content %}
+<h1>{{ status_code }}</h1>
+<p>{{ message }}</p>
+<p><a href="/">{{ _("error.back") }}</a></p>
+{% endblock %}

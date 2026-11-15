@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ _("users.title") }} - {{ site_name }}{% endblock %}
+{% block content %}
+<p><a href="/admin">{{ _("users.back_admin") }}</a></p>
+<h1>{{ _("users.title") }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+<form method="get" action="/admin/users" class="row search">
+  <label for="q" class="visually-hidden">{{ _("users.search") }}</label>
+  <input id="q" name="q" value="{{ query }}" maxlength="20" placeholder="{{ _("users.search") }}">
+  <button class="button secondary">{{ _("users.search_button") }}</button>
+</form>
+
+{% if rows %}
+<ul class="users">
+  {% for row in rows %}
+  {% set u = row.user %}
+  <li>
+    <a href="/admin/users/{{ u.id }}" class="title">{% if u.deleted_at %}{{ _("user.deleted") }} <small>#{{ u.id }}</small>{% else %}{{ u.username }}{% endif %}</a>
+    <span class="badges">
+      {% if u.deleted_at %}<span class="badge">{{ _("users.deleted") }}</span>
+      {% else %}
+        {% if u.is_admin %}<span class="badge accent">{{ _("users.admin") }}</span>{% endif %}
+        {% if not u.is_active %}<span class="badge warn">{{ _("users.inactive") }}</span>{% endif %}
+        {% if u.has_password %}<span class="badge">{{ _("users.password") }}</span>{% endif %}
+        {% if row.passkey_count %}<span class="badge">{{ _("users.passkeys", count=row.passkey_count) }}</span>{% endif %}
+        {% if not u.has_password and not row.passkey_count %}<span class="badge warn">{{ _("users.no_login") }}</span>{% endif %}
+      {% endif %}
+    </span>
+    <small class="hint">{{ _("users.joined", date=u.created_at|datetime) }}</small>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{{ _("users.none") }}</p>
+{% endif %}
+
+{% if prev_url or next_url %}
+<nav class="pager">
+  {% if prev_url %}<a href="{{ prev_url }}" rel="prev">{{ _("pager.prev") }}</a>{% endif %}
+  <span>{{ _("pager.page", page=page) }}</span>
+  {% if next_url %}<a href="{{ next_url }}" rel="next">{{ _("pager.next") }}</a>{% endif %}
+</nav>
+{% endif %}
+
+<h2>{{ _("users.add") }}</h2>
+<form method="post" action="/admin/users" class="stack narrow">
+  <label for="new-username">{{ _("field.username") }}</label>
+  <input id="new-username" name="username" value="{{ form.username }}" pattern="[a-z0-9_]{3,20}" autocomplete="off" required>
+  <label for="new-password">{{ _("users.initial_password") }}</label>
+  <input id="new-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+  <p class="hint">{{ _("users.initial_password_hint") }}</p>
+  <label class="check"><input type="checkbox" name="is_admin" value="1"{% if form.is_admin == "1" %} checked{% endif %}> {{ _("users.make_admin") }}</label>
+  <button class="button">{{ _("users.add") }}</button>
+</form>
+{% endblock %}

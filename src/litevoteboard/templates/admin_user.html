@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ _("users.title") }} - {{ site_name }}{% endblock %}
+{% block content %}
+<p><a href="/admin/users">{{ _("users.back") }}</a></p>
+<h1>{% if user.deleted_at %}{{ _("user.deleted") }} <small>#{{ user.id }}</small>{% else %}{{ user.username }}{% endif %}</h1>
+<p class="hint">{{ _("users.joined", date=user.created_at|datetime) }}</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{% if saved %}<p class="notice" role="status">{{ _("users.saved") }}</p>{% endif %}
+
+{% if user.deleted_at %}
+<p class="empty">{{ _("users.deleted_notice") }}</p>
+{% else %}
+{% if is_self %}<p class="hint">{{ _("users.self_hint") }}</p>{% endif %}
+
+<h2>{{ _("users.edit") }}</h2>
+<form method="post" class="stack narrow">
+  <input type="hidden" name="action" value="update">
+  <label for="username">{{ _("field.username") }}</label>
+  <input id="username" name="username" value="{{ user.username }}" pattern="[a-z0-9_]{3,20}" required>
+  <p class="hint">{{ _("users.rename_hint") }}</p>
+  {% if is_self %}
+  {# 自分の権限は外せない。チェックボックスを無効にすると値が送られないので hidden で送る #}
+  <input type="hidden" name="is_admin" value="1">
+  <input type="hidden" name="is_active" value="1">
+  {% else %}
+  <label class="check"><input type="checkbox" name="is_admin" value="1"{% if user.is_admin %} checked{% endif %}> {{ _("users.is_admin") }}</label>
+  <label class="check"><input type="checkbox" name="is_active" value="1"{% if user.is_active %} checked{% endif %}> {{ _("users.is_active") }}</label>
+  <p class="hint">{{ _("users.active_hint") }}</p>
+  {% endif %}
+  <button class="button">{{ _("users.save") }}</button>
+</form>
+
+<h2>{{ _("users.set_password") }}</h2>
+<p class="hint">{{ _("users.password_status_yes") if user.has_password else _("users.password_status_no") }}</p>
+<form method="post" class="stack narrow">
+  <input type="hidden" name="action" value="password">
+  <label for="password">{{ _("account.new_password") }}</label>
+  <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+  <p class="hint">{{ _("users.set_password_hint") }}</p>
+  <button class="button">{{ _("users.set_password") }}</button>
+</form>
+
+<h2>{{ _("passkey.title") }}</h2>
+{% for k in passkeys %}
+<form method="post" class="row">
+  <input type="hidden" name="action" value="delete_passkey">
+  <input type="hidden" name="passkey_id" value="{{ k.id }}">
+  <span>{{ k.name }} <small class="hint">{{ _("passkey.added", date=k.created_at|datetime) }}</small></span>
+  <button class="button secondary">{{ _("passkey.delete") }}</button>
+</form>
+{% else %}
+<p class="empty">{{ _("passkey.none") }}</p>
+{% endfor %}
+
+{% if not is_self %}
+<h2>{{ _("users.delete") }}</h2>
+<form method="post" class="stack narrow danger">
+  <input type="hidden" name="action" value="delete">
+  <p class="hint">{{ _("users.delete_hint") }}</p>
+  <label class="check"><input type="checkbox" name="hide_content" value="1"> {{ _("users.hide_content") }}</label>
+  <label class="check"><input type="checkbox" name="confirm" value="1" required> {{ _("users.confirm_delete") }}</label>
+  <button class="button danger">{{ _("users.delete") }}</button>
+</form>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ _("my.title") }} - {{ site_name }}{% endblock %}
+{% block content %}
+<h1>{{ _("my.title") }}</h1>
+
+<ul class="chips">
+  <li><a href="/my/proposals"{% if tab == "proposals" %} aria-current="page"{% endif %}>{{ _("my.proposals") }} <small>{{ counts[0] }}</small></a></li>
+  <li><a href="/my/comments"{% if tab == "comments" %} aria-current="page"{% endif %}>{{ _("my.comments") }} <small>{{ counts[1] }}</small></a></li>
+</ul>
+
+{% if tab == "proposals" %}
+  {% if items %}
+  <ol class="proposals">
+    {% for p in items %}
+    <li>
+      <div class="score" title="{{ _("list.votes", up=p.upvotes, down=p.downvotes) }}">{{ p.score }}</div>
+      <div>
+        {% if p.hidden %}
+        <span class="title muted">{{ p.title }}</span> <span class="badge warn">{{ _("my.hidden") }}</span>
+        {% else %}
+        <a class="title" href="/p/{{ p.id }}/">{{ p.title }}</a>
+        {% endif %}
+        <div class="meta">
+          <time datetime="{{ p.created_at.isoformat() }}Z">{{ p.created_at|datetime }}</time>
+          {% if p.edited_at %}・ <span class="edited">{{ _("detail.edited") }}</span>{% endif %}
+          ・ {{ _("list.comments", count=p.comment_count) }}
+          {% if p.category %}・ {{ p.category.name }}{% endif %}
+          {% if not p.hidden %}・ <a href="/p/{{ p.id }}/edit">{{ _("detail.edit") }}</a>{% endif %}
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty">{{ _("my.no_proposals") }} <a href="/submit">{{ _("list.first") }}</a></p>
+  {% endif %}
+{% else %}
+  {% if items %}
+  <ul class="my-comments">
+    {% for item in items %}
+    {% set c = item.comment %}
+    <li>
+      <div class="meta">
+        {% if item.visible %}
+        <a href="/p/{{ c.proposal_id }}/#c{{ c.id }}">{{ _("my.on_proposal", title=item.proposal_title) }}</a>
+        {% else %}
+        {{ _("my.on_proposal", title=item.proposal_title) }} <span class="badge warn">{{ _("my.hidden") }}</span>
+        {% endif %}
+        ・ <time datetime="{{ c.created_at.isoformat() }}Z">{{ c.created_at|datetime }}</time>
+        {% if c.edited_at %}・ <span class="edited">{{ _("detail.edited") }}</span>{% endif %}
+        {% if item.visible %}・ <a href="/comments/{{ c.id }}/edit">{{ _("detail.edit") }}</a>{% endif %}
+      </div>
+      <p class="excerpt">{{ excerpt(c.body) }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">{{ _("my.no_comments") }}</p>
+  {% endif %}
+{% endif %}
+
+{% if prev_url or next_url %}
+<nav class="pager">
+  {% if prev_url %}<a href="{{ prev_url }}" rel="prev">{{ _("pager.prev") }}</a>{% endif %}
+  <span>{{ _("pager.page", page=page) }}</span>
+  {% if next_url %}<a href="{{ next_url }}" rel="next">{{ _("pager.next") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

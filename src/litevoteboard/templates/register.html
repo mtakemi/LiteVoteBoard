@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ _("register.title") }} - {{ site_name }}{% endblock %}
+{% block scripts %}{% if passkeys_enabled %}<script src="{{ static("passkey.js") }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<h1>{{ _("register.title") }}</h1>
+{% if not open %}
+<p class="empty">{{ _("register.closed") }}</p>
+{% else %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+{#
+  JSが無い・パスキー非対応のときは、そのままパスワード登録のフォームとして送信される。
+  パスキーが使えるときだけ passkey.js が「登録方法」を出し、パスキーを既定にする。
+#}
+<form method="post" action="/register" class="stack narrow"
+      data-passkey-signup data-next="{{ next }}" data-error="{{ _("passkey.failed") }}">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="username">{{ _("field.username") }}</label>
+  <input id="username" name="username" value="{{ username }}" autocomplete="username"
+         pattern="[a-z0-9_]{3,20}" required autofocus>
+  <p class="hint">{{ _("register.username_hint") }}</p>
+
+  {% if passkeys_enabled %}
+  <fieldset class="choice" data-signup-method hidden>
+    <legend>{{ _("register.method") }}</legend>
+    <label><input type="radio" name="method" value="passkey" checked> {{ _("register.method_passkey") }}</label>
+    <label><input type="radio" name="method" value="password"> {{ _("register.method_password") }}</label>
+    <p class="hint" data-passkey-hint>{{ _("register.passkey_hint") }}</p>
+  </fieldset>
+  {% endif %}
+
+  <div class="stack" data-password-fields>
+    <label for="password">{{ _("field.password") }}</label>
+    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+    <p class="hint">{{ _("register.password_hint") }}</p>
+  </div>
+  <button class="button">{{ _("register.submit") }}</button>
+  <p class="error" role="alert" data-signup-error hidden></p>
+</form>
+<p>{{ _("register.have_account") }} <a href="/login?next={{ next|urlencode }}">{{ _("login.title") }}</a></p>
+{% endif %}
+{% endblock %}

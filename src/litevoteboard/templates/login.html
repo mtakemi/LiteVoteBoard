@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ _("login.title") }} - {{ site_name }}{% endblock %}
+{% block scripts %}{% if passkeys_enabled %}<script src="{{ static("passkey.js") }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<h1>{{ _("login.title") }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/login" class="stack narrow">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="username">{{ _("field.username") }}</label>
+  <input id="username" name="username" value="{{ username }}" autocomplete="username" required autofocus>
+  <label for="password">{{ _("field.password") }}</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button class="button">{{ _("login.submit") }}</button>
+</form>
+{% if passkeys_enabled %}
+<div class="stack narrow" data-passkey-login data-next="{{ next }}" data-error="{{ _("passkey.failed") }}" hidden>
+  <button type="button" class="button secondary">{{ _("passkey.login") }}</button>
+  <p class="error" role="alert" hidden></p>
+</div>
+{% endif %}
+<p>{{ _("login.no_account") }} <a href="/register?next={{ next|urlencode }}">{{ _("register.title") }}</a></p>
+{% endblock %}

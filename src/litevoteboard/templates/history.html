@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "macros.html" import author with context %}
+{% block title %}{{ _("history.title") }} - {{ site_name }}{% endblock %}
+{% block content %}
+<h1>{{ _("history.title") }} <small>{% if kind == "proposal" %}{{ _("history.of_proposal", id=proposal_id) }}{% else %}{{ _("history.of_comment", id=proposal_id) }}{% endif %}</small></h1>
+<p><a href="/p/{{ proposal_id }}/{% if kind == "comment" %}#c{{ item.id }}{% endif %}">{{ _("history.back") }}</a></p>
+<p class="hint">{{ _("history.hint") }}</p>
+
+<section class="revision current">
+  <h2>{{ _("history.current") }}</h2>
+  <p class="meta">
+    {{ author(item.author) }} ・ {{ _("history.since") }} {{ (item.edited_at or item.created_at)|datetime }}
+    {% if item.hidden %}・ <span class="badge warn">{{ _("history.hidden") }}</span>{% endif %}
+  </p>
+  {% if kind == "proposal" %}
+  <h3>{{ item.title }}</h3>
+  <p class="meta">
+    {% if item.category %}{{ item.category.name }}{% endif %}
+    {% for t in item.tags %}<span class="tag">#{{ t.name }}</span>{% endfor %}
+  </p>
+  {% endif %}
+  <div class="body">{{ current_html }}</div>
+</section>
+
+{% for r, r_html in revisions %}
+<section class="revision">
+  <h2>{{ _("history.version", n=revisions|length - loop.index + 1) }}</h2>
+  <p class="meta">{{ r.written_at|datetime }} 〜 {{ r.replaced_at|datetime }}</p>
+  {% if kind == "proposal" %}
+  <h3>{{ r.title }}</h3>
+  <p class="meta">
+    {% if r.category %}{{ r.category }}{% endif %}
+    {% for t in (r.tags or "").split(",") if t %}<span class="tag">#{{ t }}</span>{% endfor %}
+  </p>
+  {% endif %}
+  <div class="body">{{ r_html }}</div>
+</section>
+{% else %}
+<p class="empty">{{ _("history.none") }}</p>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "macros.html" import editor with context %}
+{% block title %}{{ _("edit.comment_title") }} - {{ site_name }}{% endblock %}
+{% block scripts %}<script src="{{ static("editor.js") }}" defer></script>{% endblock %}
+{% block content %}
+<h1>{{ _("edit.comment_title") }}</h1>
+<p class="notice">{{ _("edit.notice") }}</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{{ edit_url }}" class="stack">
+  {{ editor("comment-body", "body", 6, 5000, value=body, label=_("field.body"), attachments=attachments) }}
+  <div class="form-actions">
+    <button class="button">{{ _("edit.save") }}</button>
+    <a href="{{ cancel_url }}">{{ _("edit.cancel") }}</a>
+  </div>
+</form>
+{% endblock %}

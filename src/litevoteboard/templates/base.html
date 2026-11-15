@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ site_name }}{% endblock %}</title>
+<link rel="stylesheet" href="{{ static("style.css") }}">
+<script src="{{ static("app.js") }}" defer></script>
+{% block scripts %}{% endblock %}
+{{ slot("head") }}
+</head>
+<body{% block body_attrs %}{% endblock %}>
+<header class="site-header">
+  <a class="brand" href="/">{{ site_name }}</a>
+  <nav>
+    <a href="/">{{ _("nav.top") }}</a>
+    <a href="/latest/">{{ _("nav.latest") }}</a>
+    <a href="/tags/">{{ _("nav.tags") }}</a>
+    <a href="/my/proposals" class="auth-only" hidden>{{ _("nav.my") }}</a>
+    <a href="/admin" class="admin-only" hidden>{{ _("nav.admin") }}</a>
+    <a href="/account" id="account-link">{{ _("nav.login") }}</a>
+    {# カテゴリのページや、カテゴリ付きの提案を見ているときは、そのカテゴリを選んだ状態で開く #}
+    <a href="{{ submit_url or "/submit" }}" class="button">{{ _("nav.submit") }}</a>
+  </nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+  {{ slot("footer") }}
+  {% if languages|length > 1 %}
+  <form method="post" action="/lang" class="languages" aria-label="{{ _("footer.language") }}">
+    {% for code, name in languages %}
+    <button name="lang" value="{{ code }}" lang="{{ code }}" class="link"{% if code == lang %} aria-current="true"{% endif %}>{{ name }}</button>
+    {% endfor %}
+  </form>
+  {% endif %}
+</footer>
+</body>
+</html>

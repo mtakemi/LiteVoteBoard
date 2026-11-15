@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ _("tags.title") }} - {{ site_name }}{% endblock %}
+{% block content %}
+<h1>{{ _("tags.title") }}</h1>
+{% if tags %}
+<ul class="chips">
+  {% for name, count in tags %}
+  <li><a href="/t/{{ name|urlencode }}/">#{{ name }} <small>{{ count }}</small></a></li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="empty">{{ _("tags.empty") }}</p>
+{% endif %}
+{% endblock %}

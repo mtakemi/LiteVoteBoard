@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}{{ _("admin.title") }} - {{ site_name }}{% endblock %}
+{% block content %}
+<h1>{{ _("admin.title") }}</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<p><a href="/admin/users" class="button secondary">{{ _("users.title") }}</a></p>
+
+<h2 id="categories">{{ _("admin.categories") }}</h2>
+<p class="hint">{{ _("admin.categories_hint") }}</p>
+<ul class="category-admin">
+  {% for c, count in categories %}
+  <li>
+    <form method="post" action="/admin/category" class="category-row">
+      <input type="hidden" name="id" value="{{ c.id }}">
+      <label class="visually-hidden" for="cat-pos-{{ c.id }}">{{ _("admin.position") }}</label>
+      <input id="cat-pos-{{ c.id }}" name="position" value="{{ c.position }}" inputmode="numeric" pattern="-?[0-9]{1,5}" class="position" title="{{ _("admin.position") }}">
+      <label class="visually-hidden" for="cat-name-{{ c.id }}">{{ _("admin.name") }}</label>
+      <input id="cat-name-{{ c.id }}" name="name" value="{{ c.name }}" maxlength="50" required>
+      <a href="/c/{{ c.slug }}/" class="slug">/c/{{ c.slug }}/</a>
+      <span class="badges">
+        {% if c.is_default %}<span class="badge accent">{{ _("admin.default") }}</span>{% endif %}
+        <span class="badge">{{ _("admin.proposal_count", count=count) }}</span>
+      </span>
+      <span class="row-actions">
+        <button name="action" value="update" class="button secondary small">{{ _("admin.save") }}</button>
+        {% if not c.is_default %}
+        <button name="action" value="default" class="link">{{ _("admin.make_default") }}</button>
+        <button name="action" value="delete" class="link" title="{{ _("admin.delete_category_hint") }}">{{ _("admin.delete") }}</button>
+        {% endif %}
+      </span>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+<h3>{{ _("admin.add_category") }}</h3>
+<form method="post" action="/admin/category" class="stack narrow">
+  <input type="hidden" name="action" value="add">
+  <label for="slug">{{ _("admin.slug") }}</label>
+  <input id="slug" name="slug" pattern="[a-z0-9][a-z0-9\-]{0,29}" required>
+  <label for="name">{{ _("admin.name") }}</label>
+  <input id="name" name="name" maxlength="50" required>
+  <button class="button">{{ _("admin.add_category") }}</button>
+</form>
+
+<h2>{{ _("admin.hidden_proposals") }}</h2>
+{% for p in hidden_proposals %}
+<form method="post" action="/admin/hide" class="row">
+  <input type="hidden" name="kind" value="proposal">
+  <input type="hidden" name="id" value="{{ p.id }}">
+  <input type="hidden" name="hidden" value="0">
+  <span>#{{ p.id }} {{ p.title }}</span>
+  <button class="button secondary">{{ _("admin.unhide") }}</button>
+</form>
+{% else %}
+<p class="empty">{{ _("admin.none") }}</p>
+{% endfor %}
+
+<h2>{{ _("admin.hidden_comments") }}</h2>
+{% for c in hidden_comments %}
+<form method="post" action="/admin/hide" class="row">
+  <input type="hidden" name="kind" value="comment">
+  <input type="hidden" name="id" value="{{ c.id }}">
+  <input type="hidden" name="hidden" value="0">
+  <span>{{ _("admin.comment_on", id=c.proposal_id) }} {{ c.body|truncate(80) }}</span>
+  <button class="button secondary">{{ _("admin.unhide") }}</button>
+</form>
+{% else %}
+<p class="empty">{{ _("admin.none") }}</p>
+{% endfor %}
+{% endblock %}

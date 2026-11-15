@@ -1,0 +1,10 @@
+.git
+.claude
+.env
+data
+**/__pycache__
+*.egg-info
+.venv
+.pytest_cache
+CLAUDE.md
+*.wsb

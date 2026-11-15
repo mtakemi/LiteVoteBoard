@@ -1,0 +1,56 @@
+{# 投稿者名。削除されたアカウントは名前を伏せる #}
+{% macro author(user) -%}
+{% if user.deleted_at %}<span class="deleted-user">{{ _("user.deleted") }}</span>{% else %}{{ user.username }}{% endif %}
+{%- endmacro %}
+
+{#
+  Markdown の入力欄。static/editor.js が読み込まれていれば、貼り付け・ドラッグ&ドロップ・
+  添付ボタン・プレビューが使えるようになる(JSが無ければ普通のテキストエリア)。
+#}
+{# 添付の1行(公開ページの一覧と入力欄で共用)。画像・動画は別タブで開き、ファイルはダウンロードする #}
+{% macro attachment_link(a) -%}
+<a href="{{ a.url }}" class="attachment-link {{ a.kind }}"{% if a.kind == "file" %} download{% else %} target="_blank" rel="noopener"{% endif %}>
+  {%- if a.kind == "image" %}<img src="{{ a.url }}" alt="" loading="lazy" class="thumb">{% else %}<span class="icon" aria-hidden="true">{{ "🎬" if a.kind == "video" else "📄" }}</span>{% endif -%}
+  <span class="name">{{ a.name }}</span></a>
+<small class="size">{{ a.size }}</small>
+{%- endmacro %}
+
+{# 本文の下に並べる添付一覧 #}
+{% macro attachment_list(items) -%}
+{% if items %}
+<ul class="attachments" aria-label="{{ _("attachments.label") }}">
+  {% for a in items %}<li>{{ attachment_link(a) }}</li>{% endfor %}
+</ul>
+{% endif %}
+{%- endmacro %}
+
+{% macro editor(id, name, rows, maxlength, value="", required=True, label=None, attachments=()) -%}
+<div class="editor" data-editor
+     data-uploading="{{ _("editor.uploading") }}" data-failed="{{ _("editor.failed") }}"
+     data-preview="{{ _("editor.preview") }}" data-edit="{{ _("editor.edit") }}" data-empty="{{ _("editor.empty") }}"
+     data-insert="{{ _("editor.insert") }}" data-remove="{{ _("editor.remove") }}">
+  {% if label %}<label for="{{ id }}">{{ label }}</label>{% endif %}
+  <textarea id="{{ id }}" name="{{ name }}" rows="{{ rows }}" maxlength="{{ maxlength }}"{% if required %} required{% endif %}>{{ value }}</textarea>
+  <div class="body preview" data-editor-output hidden></div>
+  {# 添付欄。本文には入れず、投稿後は本文の下に一覧で出る。「本文に挿入」で本文中に表示することもできる #}
+  <input type="hidden" name="attachments" value="{{ attachments|map(attribute="token")|join(",") }}" data-editor-tokens>
+  <ul class="attachments editing" data-editor-files aria-label="{{ _("attachments.label") }}">
+    {% for a in attachments %}
+    <li data-token="{{ a.token }}" data-markdown="{{ a.markdown }}">
+      {{ attachment_link(a) }}
+      <button type="button" class="link" data-file-insert hidden>{{ _("editor.insert") }}</button>
+      <button type="button" class="link" data-file-remove hidden>{{ _("editor.remove") }}</button>
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="editor-tools" data-editor-tools hidden>
+    <label class="button secondary small">
+      <input type="file" multiple data-editor-file class="visually-hidden">
+      {{ _("editor.attach") }}
+    </label>
+    <button type="button" class="button secondary small" data-editor-preview aria-pressed="false">{{ _("editor.preview") }}</button>
+  </div>
+  <p class="hint">{{ _("editor.hint") }}</p>
+  <p class="error" role="alert" data-editor-error hidden></p>
+</div>
+{%- endmacro %}

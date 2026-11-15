@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "macros.html" import editor with context %}
+{# 新規投稿と編集で共用する。edit_url があれば編集 #}
+{% set heading = _("edit.proposal_title") if edit_url else _("submit.title") %}
+{% block title %}{{ heading }} - {{ site_name }}{% endblock %}
+{% block scripts %}<script src="{{ static("editor.js") }}" defer></script>{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+{% if edit_url %}<p class="notice">{{ _("edit.notice") }}</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{{ edit_url or "/submit" }}" class="stack">
+  <label for="title">{{ _("field.title") }}</label>
+  <input id="title" name="title" value="{{ form.title }}" minlength="3" maxlength="120" required autofocus>
+
+  {{ editor("body", "body", 10, 10000, value=form.body or "", label=_("field.body"), attachments=attachments or []) }}
+
+  {% if categories %}
+  <label for="category">{{ _("field.category") }}</label>
+  {# 選ばれていなければ既定のカテゴリ。カテゴリなしの提案は作らない #}
+  <select id="category" name="category" required>
+    {% for c in categories %}
+    <option value="{{ c.id }}"{% if form.category == c.id|string or (not form.category and c.is_default) %} selected{% endif %}>{{ c.name }}</option>
+    {% endfor %}
+  </select>
+  {% endif %}
+
+  <label for="tags">{{ _("field.tags") }}</label>
+  <input id="tags" name="tags" value="{{ form.tags }}" placeholder="{{ _("submit.tags_placeholder") }}">
+  <p class="hint">{{ _("submit.tags_hint") }}</p>
+
+  {% if not edit_url %}{{ slot("submit_form") }}{% endif %}
+  <div class="form-actions">
+    <button class="button">{{ _("edit.save") if edit_url else _("submit.submit") }}</button>
+    {% if cancel_url %}<a href="{{ cancel_url }}">{{ _("edit.cancel") }}</a>{% endif %}
+  </div>
+</form>
+{% endblock %}

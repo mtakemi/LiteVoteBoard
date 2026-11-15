@@ -1,0 +1,75 @@
+# 本番用。ソースはイメージに焼き込み、外部に出すのは nginx だけ。
+#
+#   docker compose -f compose.prod.yaml up -d --build
+#   docker compose -f compose.prod.yaml exec -T app python -m litevoteboard promote <名前>
+#
+# 設定は同じディレクトリの .env か環境変数で渡す(最低限 LVB_ORIGIN)。
+# 設定例は .env.example(cp .env.example .env して書き換える)。
+# HTTPS は前段のリバースプロキシ(Caddy・ロードバランサーなど)で終端し、そこから
+# LVB_BIND:LVB_PORT へ転送する想定。
+#
+# コードを更新したら --build を付けて起動し直す。静的ファイルのURLが変わるので、
+# 書き出し済みの静的HTMLはアプリの起動時に自動で消える。
+
+# 開発用 (compose.yaml) とコンテナ名・ボリューム・イメージが衝突しないよう、プロジェクト名を分ける
+name: litevoteboard-prod
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  app:
+    <<: *hardening
+    build:
+      context: .
+      target: app
+    image: litevoteboard-prod-app
+    environment:
+      LVB_ORIGIN: ${LVB_ORIGIN:?LVB_ORIGIN に公開URL (https://...) を指定してください}
+      LVB_SITE_NAME: ${LVB_SITE_NAME:-LiteVoteBoard}
+      LVB_DEFAULT_LANG: ${LVB_DEFAULT_LANG:-ja}
+      LVB_COOKIE_SECURE: ${LVB_COOKIE_SECURE:-1}
+      LVB_OPEN_REGISTRATION: ${LVB_OPEN_REGISTRATION:-1}
+      LVB_PAGE_SIZE: ${LVB_PAGE_SIZE:-20}
+      # 初回起動時だけ使われる。管理者を作ったら .env から消してよい
+      LVB_ADMIN_USERNAME: ${LVB_ADMIN_USERNAME:-admin}
+      LVB_ADMIN_PASSWORD: ${LVB_ADMIN_PASSWORD:-}
+      LVB_PLUGINS: ${LVB_PLUGINS:-}
+      LVB_BANNED_WORDS: ${LVB_BANNED_WORDS:-}
+      LVB_MAX_IMAGE_MB: ${LVB_MAX_IMAGE_MB:-10}
+      LVB_MAX_VIDEO_MB: ${LVB_MAX_VIDEO_MB:-100}
+      LVB_MAX_FILE_MB: ${LVB_MAX_FILE_MB:-25}
+      LVB_UPLOAD_QUOTA_MB: ${LVB_UPLOAD_QUOTA_MB:-500}
+      # アプリのポートは外に出さず、nginx からだけ届く。転送元IPのヘッダーを信用してよい
+      FORWARDED_ALLOW_IPS: "*"
+    volumes:
+      - litevoteboard-data:/data
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    expose: ["8000"]
+
+  nginx:
+    <<: *hardening
+    build:
+      context: .
+      target: web
+    image: litevoteboard-prod-web
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - litevoteboard-data:/data:ro
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    ports:
+      - "${LVB_BIND:-127.0.0.1}:${LVB_PORT:-8080}:80"
+
+volumes:
+  litevoteboard-data:

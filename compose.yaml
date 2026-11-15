@@ -1,0 +1,44 @@
+# 開発用。ソースをマウントするので、コードの変更は再起動だけで反映される。
+# 本番は compose.prod.yaml を使う。
+
+# フォルダー名に関係なく、コンテナ・ボリューム・イメージの名前をそろえる
+name: litevoteboard
+
+services:
+  app:
+    build:
+      context: .
+      target: app
+      args:
+        EXTRAS: dev
+    environment:
+      LVB_SITE_NAME: ${LVB_SITE_NAME:-LiteVoteBoard}
+      LVB_PLUGINS: ${LVB_PLUGINS:-}
+      LVB_COOKIE_SECURE: ${LVB_COOKIE_SECURE:-0}
+      # 本番では公開URLを指定する(パスキーに必須)。空なら http://localhost でのみパスキーが使える
+      LVB_ORIGIN: ${LVB_ORIGIN:-}
+      # 指定すると、管理者がいないときに初期管理者を作る(.env.example 参照)
+      LVB_ADMIN_USERNAME: ${LVB_ADMIN_USERNAME:-admin}
+      LVB_ADMIN_PASSWORD: ${LVB_ADMIN_PASSWORD:-}
+      # nginx の後ろに置くときは "*" にする(アプリのポートを外部公開しないこと)
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    volumes:
+      - .:/app
+      - litevoteboard-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # 静的HTMLを nginx が直接返す構成: docker compose --profile nginx up -d
+  nginx:
+    image: nginx:1.27-alpine
+    profiles: ["nginx"]
+    depends_on: [app]
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./src/litevoteboard/static:/srv/static:ro
+      - litevoteboard-data:/data:ro
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  litevoteboard-data:
