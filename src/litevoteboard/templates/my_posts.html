@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "macros.html" import status_badge with context %}
 {% block title %}{{ _("my.title") }} - {{ site_name }}{% endblock %}
 {% block content %}
 <h1>{{ _("my.title") }}</h1>
@@ -18,7 +19,7 @@
         {% if p.hidden %}
         <span class="title muted">{{ p.title }}</span> <span class="badge warn">{{ _("my.hidden") }}</span>
         {% else %}
-        <a class="title" href="/p/{{ p.id }}/">{{ p.title }}</a>
+        {{ status_badge(p.status, lists=True) }}<a class="title" href="/p/{{ p.id }}/">{{ p.title }}</a>
         {% endif %}
         <div class="meta">
           <time datetime="{{ p.created_at.isoformat() }}Z">{{ p.created_at|datetime }}</time>
@@ -42,7 +43,7 @@
     <li>
       <div class="meta">
         {% if item.visible %}
-        <a href="/p/{{ c.proposal_id }}/#c{{ c.id }}">{{ _("my.on_proposal", title=item.proposal_title) }}</a>
+        <a href="/comments/{{ c.id }}">{{ _("my.on_proposal", title=item.proposal_title) }}</a>
         {% else %}
         {{ _("my.on_proposal", title=item.proposal_title) }} <span class="badge warn">{{ _("my.hidden") }}</span>
         {% endif %}

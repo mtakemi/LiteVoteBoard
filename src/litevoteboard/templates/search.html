@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import proposal_item with context %}
+{% block title %}{% if q %}{{ _("search.title_for", q=q) }}{% else %}{{ _("search.title") }}{% endif %} - {{ site_name }}{% endblock %}
+{#
+  検索結果は検索語によって変わるので、静的HTMLにはせず毎回アプリが描画する。
+#}
+{% block content %}
+<h1>{{ _("search.title") }}</h1>
+<form method="get" action="/search" class="search-form" role="search">
+  <input type="search" name="q" value="{{ q }}" maxlength="{{ max_length }}" aria-label="{{ _("search.label") }}" placeholder="{{ _("search.placeholder") }}">
+  {% if sort != "popular" %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+  <button class="button">{{ _("search.submit") }}</button>
+</form>
+<p class="hint">{{ _("search.hint", max=max_terms) }}</p>
+
+{% if q %}
+  <div class="list-controls">
+    <span class="label">{{ _("list.sort_label") }}</span>
+    <ul aria-label="{{ _("list.sort_label") }}">
+      {% for name, label, url in sort_links %}<li><a href="{{ url }}"{% if name == sort %} aria-current="page"{% endif %}>{{ label }}</a></li>{% endfor %}
+    </ul>
+  </div>
+  {% if proposals %}
+  <ol class="proposals">
+    {% for p in proposals %}{{ proposal_item(p) }}{% endfor %}
+  </ol>
+  {% else %}
+  <p class="empty">{{ _("search.empty", q=q) }}</p>
+  {% endif %}
+{% endif %}
+
+{% if prev_url or next_url %}
+<nav class="pager">
+  {% if prev_url %}<a href="{{ prev_url }}" rel="prev">{{ _("pager.prev") }}</a>{% endif %}
+  <span>{{ _("pager.page", page=page) }}</span>
+  {% if next_url %}<a href="{{ next_url }}" rel="next">{{ _("pager.next") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

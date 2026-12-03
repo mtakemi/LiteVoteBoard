@@ -84,7 +84,7 @@ def test_edit_validation_and_hidden_posts(admin, proposal):
 def test_comment_edit_and_history(admin, proposal):
     post(admin, "/p/1/comment", body="最初の文")
     res = post(admin, "/comments/1/edit", body="直した文")
-    assert res.headers["location"] == "/p/1/#c1"
+    assert res.headers["location"] == "/comments/1"
     page = admin.get("/p/1/").text
     assert "直した文" in page and "最初の文" not in page and 'class="edited"' in page
     assert 'href="/admin/history/1/1"' in page

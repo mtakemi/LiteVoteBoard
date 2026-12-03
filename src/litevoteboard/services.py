@@ -14,7 +14,20 @@ from sqlalchemy.orm import Session, joinedload
 from . import media
 from .core import AppContext
 from .hooks import Invalid
-from .models import Attachment, Category, Comment, Proposal, Revision, Tag, User, Vote, utcnow
+from .models import (
+    CLOSED_STATUSES,
+    STATUSES,
+    Attachment,
+    Category,
+    Comment,
+    Proposal,
+    Revision,
+    StatusChange,
+    Tag,
+    User,
+    Vote,
+    utcnow,
+)
 from .security import DUMMY_HASH, hash_password, verify_password
 
 USERNAME_RE = re.compile(r"[a-z0-9_]{3,20}")
@@ -42,6 +55,15 @@ class Identity:
 
 def proposal_url(proposal_id: int) -> str:
     return f"/p/{proposal_id}/"
+
+
+def invalidate_proposal_pages(ctx: AppContext, proposal_id: int) -> None:
+    """提案の詳細ページと、コメントの分割ページ (/p/<id>/c/<n>/) をまとめて無効化する。
+
+    投票は票数しか変わらず、分割ページには票数を載せていないので、詳細ページだけを消せばよい。
+    """
+    ctx.cache.invalidate(proposal_url(proposal_id))
+    ctx.cache.invalidate_tree(f"{proposal_url(proposal_id)}c/")
 
 
 # --- ユーザー -------------------------------------------------------------
@@ -262,7 +284,9 @@ def cast_vote(ctx: AppContext, user_id: int, proposal_id: int, value: int) -> No
     try:
         with ctx.Session.begin() as s:
             _active_user(s, user_id)
-            _visible_proposal(s, proposal_id)
+            proposal = _visible_proposal(s, proposal_id)
+            if proposal.status in CLOSED_STATUSES:
+                raise Invalid("vote.closed")  # 対応済み・見送りの提案は投票を締め切る
             vote = s.scalar(
                 select(Vote).where(Vote.proposal_id == proposal_id, Vote.user_id == user_id)
             )
@@ -289,7 +313,7 @@ def cast_vote(ctx: AppContext, user_id: int, proposal_id: int, value: int) -> No
     except IntegrityError:
         return  # 同じ人の投票が同時に届いた。先に入った方を採用する
 
-    ctx.cache.invalidate(proposal_url(proposal_id))
+    ctx.cache.invalidate(proposal_url(proposal_id))  # 票数は分割ページに載らない
     ctx.cache.mark_lists_dirty()
     ctx.hooks.emit("vote_cast", proposal_id=proposal_id, user_id=user_id, value=value, ctx=ctx)
 
@@ -319,10 +343,10 @@ def add_comment(
         s.execute(
             update(Proposal)
             .where(Proposal.id == proposal_id)
-            .values(comment_count=Proposal.comment_count + 1)
+            .values(comment_count=Proposal.comment_count + 1, last_activity_at=utcnow())
         )
 
-    ctx.cache.invalidate(proposal_url(proposal_id))
+    invalidate_proposal_pages(ctx, proposal_id)
     ctx.cache.mark_lists_dirty()
     ctx.hooks.emit(
         "comment_created", comment_id=comment.id, proposal_id=proposal_id, user_id=user_id, ctx=ctx
@@ -483,11 +507,12 @@ def edit_proposal(
             proposal.category_id = category_id
             proposal.tags = _tags(s, data["tags"])
             proposal.edited_at = utcnow()
+            proposal.last_activity_at = proposal.edited_at
             media.relink(s, user_id, data["body"], proposal_id=proposal.id, extra=tokens)
     except IntegrityError:  # 同名タグが同時に作られた
         raise Invalid("invalid.save_failed") from None
 
-    ctx.cache.invalidate(proposal_url(proposal_id))
+    invalidate_proposal_pages(ctx, proposal_id)
     ctx.cache.mark_lists_dirty()  # タイトル・タグ・カテゴリは一覧にも出る
     ctx.hooks.emit("proposal_edited", proposal_id=proposal_id, user_id=user_id, ctx=ctx)
     return True
@@ -531,9 +556,11 @@ def edit_comment(
             )
         comment.body = body
         comment.edited_at = utcnow()
+        s.get(Proposal, proposal_id).last_activity_at = comment.edited_at
         media.relink(s, user_id, body, comment_id=comment.id, extra=tokens)
 
-    ctx.cache.invalidate(proposal_url(proposal_id))
+    invalidate_proposal_pages(ctx, proposal_id)
+    ctx.cache.mark_lists_dirty()  # 「最近の動き」順が変わる
     ctx.hooks.emit(
         "comment_edited", comment_id=comment_id, proposal_id=proposal_id, user_id=user_id, ctx=ctx
     )
@@ -612,8 +639,50 @@ def set_hidden(ctx: AppContext, admin_id: int, kind: str, item_id: int, hidden: 
     elif hidden or not proposal_hidden:
         # 提案ごと非表示の間は、コメントを再表示してもファイルは出さない(提案の再表示で戻る)
         media.set_hidden(ctx, hidden, comment_id=item_id)
-    ctx.cache.invalidate(proposal_url(proposal_id))
+    invalidate_proposal_pages(ctx, proposal_id)
     ctx.cache.purge_lists()  # 非表示はすぐ反映する
+
+
+STATUS_NOTE_MAX = 1000
+
+
+def set_status(
+    ctx: AppContext, admin_id: int, proposal_id: int, status: str, note: str = ""
+) -> None:
+    """提案の状態を変える(管理者だけ)。理由 (note) は履歴として詳細ページに出る。"""
+    note = note.strip()
+    if status not in STATUSES:
+        raise Invalid("invalid.status")
+    if len(note) > STATUS_NOTE_MAX:
+        raise Invalid("status.note_too_long", max=STATUS_NOTE_MAX)
+    with ctx.Session.begin() as s:
+        _admin(s, admin_id)
+        proposal = _visible_proposal(s, proposal_id)
+        if proposal.status == status:
+            raise Invalid("status.unchanged")
+        s.add(
+            StatusChange(
+                proposal_id=proposal_id,
+                user_id=admin_id,
+                old_status=proposal.status,
+                new_status=status,
+                note=note,
+            )
+        )
+        old = proposal.status
+        proposal.status = status
+        proposal.last_activity_at = utcnow()
+
+    ctx.cache.invalidate(proposal_url(proposal_id))  # 分割ページには状態を載せていない
+    ctx.cache.purge_lists()  # 「対応中」と「完了」の一覧を行き来するので、すぐ反映する
+    ctx.hooks.emit(
+        "status_changed",
+        proposal_id=proposal_id,
+        user_id=admin_id,
+        old_status=old,
+        new_status=status,
+        ctx=ctx,
+    )
 
 
 def _category_name(name: str) -> str:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-from urllib.parse import parse_qsl, quote, unquote, urlsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 
 from sqlalchemy import select
 from starlette.applications import Starlette
@@ -24,7 +24,7 @@ from starlette.responses import (
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-from . import admin_users, media, pages, passkeys, richtext, services
+from . import admin_users, media, pages, passkeys, richtext, search, services
 from .config import Settings
 from .core import PACKAGE_DIR, AppContext, build_context
 from .hooks import Invalid
@@ -167,17 +167,17 @@ def cached(request: Request, url_path: str, render) -> Response:  # noqa: ANN001
     )
 
 
-def list_endpoint(kind: str):
+def list_endpoint(scope: str, state: str, sort: str):
     def endpoint(request: Request) -> Response:
         ctx = ctx_of(request)
         key = request.path_params.get("key")
         page = request.path_params.get("n", 1)
-        if not 1 <= page <= pages.MAX_PAGE or not pages.valid_key(kind, key):
+        if not 1 <= page <= pages.MAX_PAGE or not pages.valid_key(scope, key):
             raise HTTPException(404)
         return cached(
             request,
-            pages.list_url(kind, key, page),
-            lambda lang: pages.render_list(ctx, lang, kind, key, page),
+            pages.list_url(scope, key, page, state, sort),
+            lambda lang: pages.render_list(ctx, lang, scope, key, page, state, sort),
         )
 
     return endpoint
@@ -196,6 +196,28 @@ def detail_page(request: Request) -> Response:
         services.proposal_url(proposal_id),
         lambda lang: pages.render_detail(ctx, lang, proposal_id),
     )
+
+
+def comments_page(request: Request) -> Response:
+    """コメントが多い提案の、古い順に区切ったコメントのページ。"""
+    ctx = ctx_of(request)
+    proposal_id = request.path_params["pid"]
+    page = request.path_params["n"]
+    if not 1 <= page <= pages.MAX_PAGE:
+        raise HTTPException(404)
+    return cached(
+        request,
+        pages.comment_page_url(proposal_id, page),
+        lambda lang: pages.render_comments_page(ctx, lang, proposal_id, page),
+    )
+
+
+def comment_link(request: Request) -> Response:
+    """/comments/<id> をそのコメントが載っているページへ転送する(ページの区切りはコメント数で変わるため)。"""
+    location = pages.comment_location(ctx_of(request), request.path_params["cid"])
+    if location is None:
+        raise HTTPException(404)
+    return redirect(location)
 
 
 # --- アカウント -----------------------------------------------------------
@@ -340,6 +362,51 @@ def my_posts(request: Request) -> Response:
         page=page,
         prev_url=(base if page == 2 else f"{base}?page={page - 1}") if page > 1 else None,
         next_url=f"{base}?page={page + 1}" if has_next else None,
+    )
+
+
+async def search_page(request: Request) -> Response:
+    """提案の検索。結果は検索語ごとに変わるので静的HTMLにはしない(DBに届くので回数を制限する)。"""
+    ctx = ctx_of(request)
+    q = " ".join(search.parse_query(request.query_params.get("q", "")))
+    page = to_int(request.query_params.get("page")) or 1
+    sort = request.query_params.get("sort", "popular")
+    if not 1 <= page <= pages.MAX_PAGE or sort not in pages.LIST_SORTS:
+        raise HTTPException(404)
+    proposals, has_next = [], False
+    if q:
+        if not ctx.limiter.allow(f"search:{client_ip(request)}", 30, 60):
+            raise HTTPException(429)
+        try:
+            proposals, has_next = await request.app.state.search_gate.run(
+                search.search, ctx, q, page, sort
+            )
+        except search.Busy:
+            raise HTTPException(503) from None
+        if page > 1 and not proposals:
+            raise HTTPException(404)
+
+    def url(n: int = 1, sort: str = sort) -> str:
+        query: dict = {"q": q}
+        if sort != "popular":
+            query["sort"] = sort
+        if n > 1:
+            query["page"] = n
+        return f"/search?{urlencode(query)}"
+
+    t = ctx.i18n.translator(lang_of(request))
+    return html(
+        request,
+        "search.html",
+        q=q,
+        sort=sort,
+        sort_links=[(name, t(f"sort.{name}"), url(sort=name)) for name in pages.LIST_SORTS],
+        proposals=proposals,
+        max_length=search.MAX_QUERY_LENGTH,
+        max_terms=search.MAX_TERMS,
+        page=page,
+        prev_url=url(page - 1) if page > 1 else None,
+        next_url=url(page + 1) if has_next else None,
     )
 
 
@@ -768,7 +835,7 @@ async def edit_comment(request: Request) -> Response:
     if uid is None:
         return login_redirect(edit_url)
     comment = await run_in_threadpool(services.get_own_comment, ctx, uid, comment_id)
-    back = f"{services.proposal_url(comment.proposal_id)}#c{comment_id}"
+    back = f"/comments/{comment_id}"
     error, status, body = None, 200, comment.body
     if request.method == "POST":
         form = await read_form(request)
@@ -955,6 +1022,22 @@ async def admin_hide(request: Request) -> Response:
     return redirect("/admin")
 
 
+async def admin_status(request: Request) -> Response:
+    """提案の状態を変える(管理者だけ。詳細ページの管理メニューから送られる)。"""
+    ctx = ctx_of(request)
+    uid = await _uid(request)
+    if uid is None:
+        raise HTTPException(404)
+    form = await read_form(request)
+    proposal_id = to_int(form.get("id"))
+    if proposal_id is None:
+        raise HTTPException(400)
+    await run_in_threadpool(
+        services.set_status, ctx, uid, proposal_id, form.get("status", ""), form.get("note", "")
+    )
+    return redirect(services.proposal_url(proposal_id))
+
+
 async def admin_category(request: Request) -> Response:
     ctx = ctx_of(request)
     uid = await _uid(request)
@@ -1124,7 +1207,7 @@ async def admin_user_action(request: Request) -> Response:
 
 # --- エラー ---------------------------------------------------------------
 
-_KNOWN_ERRORS = (400, 403, 404, 413, 415, 429)
+_KNOWN_ERRORS = (400, 403, 404, 413, 415, 429, 503)
 
 
 async def on_http_exception(request: Request, exc: HTTPException) -> Response:
@@ -1145,9 +1228,15 @@ async def on_not_found(request: Request, exc: services.NotFound) -> Response:
 # --- 組み立て -------------------------------------------------------------
 
 
-def _list_routes(prefix: str, kind: str) -> list[Route]:
-    endpoint = list_endpoint(kind)
-    return [Route(prefix, endpoint), Route(f"{prefix}page/{{n:int}}/", endpoint)]
+def _list_routes() -> list[Route]:
+    """一覧の URL を、提案の範囲・対応中か完了か・並び順のすべての組み合わせについて作る。"""
+    routes = []
+    for scope, key in (("top", None), ("category", "{key}"), ("tag", "{key}")):
+        for state, sort in pages.all_list_variants():
+            endpoint = list_endpoint(scope, state, sort)
+            prefix = pages.list_base(scope, key, state, sort)
+            routes += [Route(prefix, endpoint), Route(f"{prefix}page/{{n:int}}/", endpoint)]
+    return routes
 
 
 def create_app(settings: Settings | None = None) -> Starlette:
@@ -1178,15 +1267,14 @@ def create_app(settings: Settings | None = None) -> Starlette:
                 task.cancel()
 
     routes = [
-        *_list_routes("/", "top"),
-        *_list_routes("/latest/", "latest"),
-        *_list_routes("/c/{key}/", "category"),
-        *_list_routes("/t/{key}/", "tag"),
+        *_list_routes(),
         Route("/tags/", tags_page),
         Route("/p/{pid:int}/", detail_page),
+        Route("/p/{pid:int}/c/{n:int}/", comments_page),
         Route("/p/{pid:int}/vote", vote, methods=["POST"]),
         Route("/p/{pid:int}/comment", comment, methods=["POST"]),
         Route("/p/{pid:int}/edit", edit_proposal, methods=["GET", "POST"]),
+        Route("/comments/{cid:int}", comment_link),
         Route("/comments/{cid:int}/edit", edit_comment, methods=["GET", "POST"]),
         Route("/admin/history/{pid:int}", admin_history),
         Route("/admin/history/{pid:int}/{cid:int}", admin_history),
@@ -1199,6 +1287,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
         Route("/logout", logout, methods=["POST"]),
         Route("/account", account),
         Route("/my/{tab}", my_posts),
+        Route("/search", search_page),
         Route("/account/password", account_password, methods=["POST"]),
         Route("/lang", set_language, methods=["POST"]),
         Route("/passkey/register/options", passkey_register_options, methods=["POST"]),
@@ -1214,6 +1303,7 @@ def create_app(settings: Settings | None = None) -> Starlette:
         Route("/media/{path:path}", serve_media),
         Route("/admin", admin_page),
         Route("/admin/hide", admin_hide, methods=["POST"]),
+        Route("/admin/status", admin_status, methods=["POST"]),
         Route("/admin/category", admin_category, methods=["POST"]),
         Route("/admin/users", admin_users_page),
         Route("/admin/users", admin_user_create, methods=["POST"]),
@@ -1244,4 +1334,5 @@ def create_app(settings: Settings | None = None) -> Starlette:
         },
     )
     app.state.ctx = ctx
+    app.state.search_gate = search.Gate()
     return app

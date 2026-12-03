@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "macros.html" import author, editor, attachment_list with context %}
+{% from "macros.html" import author, edited, editor, attachment_list, comment, status_badge with context %}
 {% block title %}{{ p.title }} - {{ site_name }}{% endblock %}
 {% block scripts %}<script src="{{ static("editor.js") }}" defer></script>{% endblock %}
 {% block body_attrs %} data-proposal-id="{{ p.id }}"{% endblock %}
@@ -7,18 +7,17 @@
   このページは静的HTMLとして誰にでも同じ内容を返す。編集ボタン・管理メニューは hidden で置いておき、
   static/app.js が /api/me の結果を見て、本人・管理者にだけ表示する。
 #}
-{% macro edited(item) -%}
-{% if item.edited_at %} ・ <span class="edited" title="{{ item.edited_at|datetime }}">{{ _("detail.edited") }}</span>{% endif %}
-{%- endmacro %}
 {% block content %}
 <article class="proposal">
   <form method="post" action="/p/{{ p.id }}/vote" class="vote">
-    <button name="value" value="1" class="up" title="{{ _("vote.up") }}">▲ <span>{{ p.upvotes }}</span></button>
+    {# 対応済み・見送りの提案は投票を締め切る(サーバー側でも拒否する) #}
+    <button name="value" value="1" class="up" title="{{ _("vote.up") }}"{% if closed %} disabled{% endif %}>▲ <span>{{ p.upvotes }}</span></button>
     <strong class="score" title="{{ _("vote.score") }}">{{ p.score }}</strong>
-    <button name="value" value="-1" class="down" title="{{ _("vote.down") }}">▼ <span>{{ p.downvotes }}</span></button>
+    <button name="value" value="-1" class="down" title="{{ _("vote.down") }}"{% if closed %} disabled{% endif %}>▼ <span>{{ p.downvotes }}</span></button>
   </form>
   <div>
-    <h1>{{ p.title }}</h1>
+    <h1>{{ p.title }} {{ status_badge(p.status) }}</h1>
+    {% if closed %}<p class="hint vote-closed">{{ _("vote.closed") }}</p>{% endif %}
     <div class="meta">
       {{ author(p.author) }} ・ <time datetime="{{ p.created_at.isoformat() }}Z">{{ p.created_at|datetime }}</time>{{ edited(p) }}
       {% if p.category %}・ <a href="/c/{{ p.category.slug }}/">{{ p.category.name }}</a>{% endif %}
@@ -37,28 +36,49 @@
         <button class="link">{{ _("detail.hide_proposal") }}</button>
       </form>
     </div>
+    {% if status_history %}
+    <section class="status-history" aria-label="{{ _("status.history") }}">
+      <h2>{{ _("status.history") }}</h2>
+      <ol>
+        {% for h in status_history %}
+        <li>
+          {{ status_badge(h.new_status) }}
+          <span class="meta">{{ author(h.user) }} ・ <time datetime="{{ h.created_at.isoformat() }}Z">{{ h.created_at|datetime }}</time></span>
+          {% if h.note %}<p class="note">{{ h.note }}</p>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
+    {# 状態の変更(管理者だけ。app.js が表示する) #}
+    <details class="admin-only status-form" hidden>
+      <summary>{{ _("status.change") }}</summary>
+      <form method="post" action="/admin/status" class="stack">
+        <input type="hidden" name="id" value="{{ p.id }}">
+        <select id="status-select" name="status" aria-label="{{ _("status.change") }}">
+          {% for s in statuses %}<option value="{{ s }}"{% if s == p.status %} selected{% endif %}>{{ _("status." ~ s) }}</option>{% endfor %}
+        </select>
+        <label for="status-note">{{ _("status.note") }}</label>
+        <textarea id="status-note" name="note" rows="2" maxlength="1000"></textarea>
+        <button class="button secondary small">{{ _("status.submit") }}</button>
+      </form>
+    </details>
   </div>
 </article>
 
 <section class="comments">
-  <h2>{{ _("detail.comments", count=comments|length) }}</h2>
-  {% for c, c_html, c_attachments in comments %}
-  <div class="comment" id="c{{ c.id }}">
-    <div class="meta">{{ author(c.author) }} ・ <time datetime="{{ c.created_at.isoformat() }}Z">{{ c.created_at|datetime }}</time>{{ edited(c) }}</div>
-    <div class="body">{{ c_html }}</div>
-    {{ attachment_list(c_attachments) }}
-    <div class="item-actions">
-      <a href="/comments/{{ c.id }}/edit" class="action" data-own-comment="{{ c.id }}" hidden>{{ _("detail.edit") }}</a>
-      {% if c.edited_at %}<a href="/admin/history/{{ p.id }}/{{ c.id }}" class="action admin-only" hidden>{{ _("detail.history") }}</a>{% endif %}
-      <form method="post" action="/admin/hide" class="admin-only" hidden>
-        <input type="hidden" name="kind" value="comment">
-        <input type="hidden" name="id" value="{{ c.id }}">
-        <input type="hidden" name="hidden" value="1">
-        <button class="link">{{ _("detail.hide_comment") }}</button>
-      </form>
-    </div>
-  </div>
-  {% endfor %}
+  <h2>{{ _("detail.comments", count=comment_total) }}</h2>
+  {% for c, c_html, c_attachments in comments_head %}{{ comment(c, c_html, c_attachments, p.id) }}{% endfor %}
+  {% if omitted %}
+  {# 間のコメントは古い順の分割ページにある(ページの区切りは新しいコメントが付いても変わらない) #}
+  <nav class="comments-omitted" aria-label="{{ _("detail.comments_omitted", count=omitted) }}">
+    <p>{{ _("detail.comments_omitted", count=omitted) }}</p>
+    <ul>
+      {% for url, start, end in omitted_pages %}<li><a href="{{ url }}">{{ _("detail.comments_range", start=start, end=end) }}</a></li>{% endfor %}
+    </ul>
+  </nav>
+  {% endif %}
+  {% for c, c_html, c_attachments in comments_tail %}{{ comment(c, c_html, c_attachments, p.id) }}{% endfor %}
 
   <form method="post" action="/p/{{ p.id }}/comment" class="stack">
     {{ editor("comment-body", "body", 4, 5000, label=_("detail.write_comment")) }}

@@ -7,7 +7,7 @@
 * フィルター (``hooks.filter``) … 値を受け取り、加工して返す。``Invalid`` を投げると入力を拒否できる。
 * スロット (``hooks.slot``)     … テンプレートの決まった位置にHTML片を差し込む。
 
-組み込みの名前は README の一覧を参照。
+組み込みの名前は docs/plugins.md の一覧を参照。
 """
 
 from __future__ import annotations
@@ -40,15 +40,20 @@ class Hooks:
         self._events: dict[str, list[Callable[..., Any]]] = defaultdict(list)
         self._filters: dict[str, list[Callable[..., Any]]] = defaultdict(list)
         self._slots: dict[str, list[Callable[..., Any]]] = defaultdict(list)
+        # フックが登録されるたびに増える。フィルターを通した結果を覚えておく側が、
+        # 登録の前に作った古い結果を使わないための目印
+        self.version = 0
 
     def _register(self, table: dict, name: str, fn: Callable | None):
         if fn is None:  # デコレーターとして使われた
             def decorator(f: Callable) -> Callable:
                 table[name].append(f)
+                self.version += 1
                 return f
 
             return decorator
         table[name].append(fn)
+        self.version += 1
         return fn
 
     def on(self, event: str, fn: Callable | None = None):

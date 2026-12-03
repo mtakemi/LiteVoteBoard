@@ -133,6 +133,9 @@ class Proposal(Base):
         Index("ix_proposals_score", "score"),
         Index("ix_proposals_created", "created_at"),
         Index("ix_proposals_category", "category_id"),
+        Index("ix_proposals_status", "status"),
+        Index("ix_proposals_activity", "last_activity_at"),
+        Index("ix_proposals_comments", "comment_count"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -148,6 +151,10 @@ class Proposal(Base):
     hidden: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # 最後に編集した日時
+    # 対応の状態(STATUSES のどれか)。変えられるのは管理者だけ
+    status: Mapped[str] = mapped_column(String(16), default="open")
+    # 最後にコメント・編集・状態の変更があった日時(「最近の動き」順に使う。投票では変えない)
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
     author: Mapped[User] = relationship()
     category: Mapped[Category | None] = relationship()
@@ -204,3 +211,26 @@ class Revision(Base):
     # この内容が使われていた期間の始まり(投稿日時か、前回の編集日時)と、置き換えられた日時
     written_at: Mapped[datetime] = mapped_column(DateTime)
     replaced_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+# 提案の状態。前の3つが「対応中」、後ろの2つが「完了」(完了した提案は投票を締め切る)
+OPEN_STATUSES = ("open", "reviewing", "planned")
+CLOSED_STATUSES = ("done", "declined")
+STATUSES = OPEN_STATUSES + CLOSED_STATUSES
+
+
+class StatusChange(Base):
+    """提案の状態の変更記録。管理者が付けた理由と一緒に、詳細ページに履歴として出す。"""
+
+    __tablename__ = "status_changes"
+    __table_args__ = (Index("ix_status_changes_proposal", "proposal_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    proposal_id: Mapped[int] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    old_status: Mapped[str] = mapped_column(String(16))
+    new_status: Mapped[str] = mapped_column(String(16))
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped[User] = relationship()

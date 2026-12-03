@@ -13,7 +13,7 @@ def test_my_proposals_and_comments(alice, proposal):
     assert 'href="/p/1/edit"' in page.text
 
     page = alice.get("/my/comments").text
-    assert 'href="/p/1/#c1"' in page and "「ダークモード対応」へのコメント" in page
+    assert 'href="/comments/1"' in page and "「ダークモード対応」へのコメント" in page
     assert "大事なコメント 図" in page  # Markdown の記号は抜き出しに出ない
     assert 'href="/comments/1/edit"' in page
 
@@ -34,7 +34,7 @@ def test_hidden_posts_are_marked_without_links(admin, proposal):
     post(admin, "/p/1/comment", body="消されるコメント")
     post(admin, "/admin/hide", kind="comment", id="1", hidden="1")
     page = admin.get("/my/comments").text
-    assert "消されるコメント" in page and "非表示" in page and 'href="/p/1/#c1"' not in page
+    assert "消されるコメント" in page and "非表示" in page and 'href="/comments/1"' not in page
 
     post(admin, "/admin/hide", kind="proposal", id="1", hidden="1")
     page = admin.get("/my/proposals").text

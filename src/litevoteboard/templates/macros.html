@@ -3,6 +3,54 @@
 {% if user.deleted_at %}<span class="deleted-user">{{ _("user.deleted") }}</span>{% else %}{{ user.username }}{% endif %}
 {%- endmacro %}
 
+{# 一覧の提案1件(一覧ページと検索結果で共用) #}
+{% macro proposal_item(p) -%}
+<li>
+  <div class="score" title="{{ _("list.votes", up=p.upvotes, down=p.downvotes) }}">{{ p.score }}</div>
+  <div>
+    {{ status_badge(p.status, lists=True) }}    <a class="title" href="/p/{{ p.id }}/">{{ p.title }}</a>
+    <div class="meta">
+      {{ author(p.author) }} ・ <time datetime="{{ p.created_at.isoformat() }}Z">{{ p.created_at|datetime }}</time>
+      ・ {{ _("list.comments", count=p.comment_count) }}
+      {% if p.category %}・ <a href="/c/{{ p.category.slug }}/">{{ p.category.name }}</a>{% endif %}
+      {% for t in p.tags %}<a class="tag" href="/t/{{ t.name|urlencode }}/">#{{ t.name }}</a>{% endfor %}
+    </div>
+  </div>
+</li>
+{%- endmacro %}
+
+{# 提案の状態の札。lists=True のときは「受付中」を出さない(一覧で全部に付くと目障りなため) #}
+{% macro status_badge(status, lists=False) -%}
+{% if not (lists and status == "open") %}<span class="status status-{{ status }}">{{ _("status." ~ status) }}</span>{% endif %}
+{%- endmacro %}
+
+{# 「編集済み」の印 #}
+{% macro edited(item) -%}
+{% if item.edited_at %} ・ <span class="edited" title="{{ item.edited_at|datetime }}">{{ _("detail.edited") }}</span>{% endif %}
+{%- endmacro %}
+
+{#
+  コメント1件(提案の詳細ページとコメントの分割ページで共用)。
+  編集ボタン・管理メニューは hidden で置き、static/app.js が本人・管理者にだけ表示する
+#}
+{% macro comment(c, c_html, c_attachments, proposal_id) -%}
+<div class="comment" id="c{{ c.id }}">
+  <div class="meta">{{ author(c.author) }} ・ <time datetime="{{ c.created_at.isoformat() }}Z">{{ c.created_at|datetime }}</time>{{ edited(c) }}</div>
+  <div class="body">{{ c_html }}</div>
+  {{ attachment_list(c_attachments) }}
+  <div class="item-actions">
+    <a href="/comments/{{ c.id }}/edit" class="action" data-own-comment="{{ c.id }}" hidden>{{ _("detail.edit") }}</a>
+    {% if c.edited_at %}<a href="/admin/history/{{ proposal_id }}/{{ c.id }}" class="action admin-only" hidden>{{ _("detail.history") }}</a>{% endif %}
+    <form method="post" action="/admin/hide" class="admin-only" hidden>
+      <input type="hidden" name="kind" value="comment">
+      <input type="hidden" name="id" value="{{ c.id }}">
+      <input type="hidden" name="hidden" value="1">
+      <button class="link">{{ _("detail.hide_comment") }}</button>
+    </form>
+  </div>
+</div>
+{%- endmacro %}
+
 {#
   Markdown の入力欄。static/editor.js が読み込まれていれば、貼り付け・ドラッグ&ドロップ・
   添付ボタン・プレビューが使えるようになる(JSが無ければ普通のテキストエリア)。

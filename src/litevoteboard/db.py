@@ -41,7 +41,11 @@ _LATER_USER_COLUMNS = {
 }
 _LATER_COLUMNS = {
     "users": _LATER_USER_COLUMNS,
-    "proposals": {"edited_at": "DATETIME"},  # 編集
+    "proposals": {
+        "edited_at": "DATETIME",  # 編集
+        "status": "VARCHAR(16) NOT NULL DEFAULT 'open'",  # 対応の状態
+        "last_activity_at": "DATETIME",  # 「最近の動き」順。足したときは _backfill_activity で埋める
+    },
     "comments": {"edited_at": "DATETIME"},
     "categories": {"is_default": "BOOLEAN NOT NULL DEFAULT 0"},  # 既定のカテゴリ
 }
@@ -56,3 +60,21 @@ def _add_missing_columns(engine: Engine) -> None:
             for name, ddl in later.items():
                 if name not in columns:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        # create_all は既存テーブルに索引も足さないので、足りない索引を作る
+        for table in _LATER_COLUMNS:
+            for index in Base.metadata.tables[table].indexes:
+                index.create(conn, checkfirst=True)
+        _backfill_activity(conn)
+
+
+def _backfill_activity(conn) -> None:  # noqa: ANN001
+    """last_activity_at が空の提案(列を足す前の提案)を、最後のコメントの日時か投稿日時で埋める。"""
+    conn.execute(
+        text(
+            "UPDATE proposals SET last_activity_at = COALESCE("
+            "(SELECT MAX(c.created_at) FROM comments c"
+            " WHERE c.proposal_id = proposals.id AND c.hidden = :no), created_at)"
+            " WHERE last_activity_at IS NULL"
+        ),
+        {"no": False},
+    )

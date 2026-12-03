@@ -33,6 +33,7 @@ class AppContext:
     jinja: Environment
     limiter: RateLimiter = field(default_factory=RateLimiter)
     routes: list[Any] = field(default_factory=list)  # プラグインが追加する Starlette の Route
+    text_cache: Any = None  # 本文の Markdown → HTML の変換結果(pages.render_text が使う)
 
     def render(self, template: str, lang: str, **values: Any) -> str:
         """テンプレートを指定の言語で描画する。テンプレート内では _("キー") で翻訳を引く。"""

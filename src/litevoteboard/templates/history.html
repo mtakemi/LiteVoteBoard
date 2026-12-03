@@ -3,7 +3,8 @@
 {% block title %}{{ _("history.title") }} - {{ site_name }}{% endblock %}
 {% block content %}
 <h1>{{ _("history.title") }} <small>{% if kind == "proposal" %}{{ _("history.of_proposal", id=proposal_id) }}{% else %}{{ _("history.of_comment", id=proposal_id) }}{% endif %}</small></h1>
-<p><a href="/p/{{ proposal_id }}/{% if kind == "comment" %}#c{{ item.id }}{% endif %}">{{ _("history.back") }}</a></p>
+{# コメントは載っているページへ転送する(非表示のコメントは転送先が無いので提案へ戻る) #}
+<p><a href="{% if kind == "comment" and not item.hidden %}/comments/{{ item.id }}{% else %}/p/{{ proposal_id }}/{% endif %}">{{ _("history.back") }}</a></p>
 <p class="hint">{{ _("history.hint") }}</p>
 
 <section class="revision current">

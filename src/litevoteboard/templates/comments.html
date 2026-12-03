@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import comment with context %}
+{% block title %}{{ _("comments.title", title=p.title, start=start, end=end) }} - {{ site_name }}{% endblock %}
+{% block body_attrs %} data-proposal-id="{{ p.id }}"{% endblock %}
+{#
+  コメントが多い提案の、古い順に区切ったコメントのページ(静的HTML)。
+  票数は載せないので、投票ではこのページを作り直さない。
+#}
+{% block content %}
+<p><a href="/p/{{ p.id }}/">{{ _("comments.back", title=p.title) }}</a></p>
+
+<section class="comments">
+  <h1>{{ _("comments.heading", start=start, end=end, total=total) }}</h1>
+  {% for c, c_html, c_attachments in comments %}{{ comment(c, c_html, c_attachments, p.id) }}{% endfor %}
+</section>
+
+<nav class="pager">
+  {% if prev_url %}<a href="{{ prev_url }}" rel="prev">{{ _("pager.prev") }}</a>{% endif %}
+  <span>{{ _("comments.page", page=page, last=last) }}</span>
+  {% if next_url %}<a href="{{ next_url }}" rel="next">{{ _("pager.next") }}</a>{% endif %}
+</nav>
+<p><a href="/p/{{ p.id }}/#comment-body">{{ _("comments.latest") }}</a></p>
+{% endblock %}
