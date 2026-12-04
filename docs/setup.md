@@ -53,7 +53,7 @@ docker compose -f compose.prod.yaml up -d
 ```
 
 - nginx の設定はイメージに焼き込まれています。変えたい場合は [deploy/nginx.conf](../deploy/nginx.conf) を取得して書き換え、
-  `compose.override.yaml` などで `/etc/nginx/conf.d/default.conf` にマウントしてください
+  別の compose ファイルで `/etc/nginx/conf.d/default.conf` にマウントし、`-f compose.prod.yaml -f <そのファイル>` で起動してください(`-f` を使うと `compose.override.yaml` は自動では読み込まれません)
 
 ### ソースからビルドする
 
@@ -83,6 +83,9 @@ docker buildx bake -f docker-bake.hcl --push
 - `-f docker-bake.hcl` は省略しないでください(省略すると開発用の `compose.yaml` も読み込まれます)
 - 既定で `latest` タグも付け替えます。古い版の修正版を出すときなど、`latest` を動かしたくない場合は `$env:LATEST = "0"` を指定します
 - フォークして自分のアカウントに公開するときは `$env:REPO = "<ユーザー名>/litevoteboard"` を指定し、使う側は `.env` に `LVB_IMAGE` を書きます
+- Docker Hub の各リポジトリの説明文は [docs/dockerhub/](dockerhub/) にあります。内容を変えたら、Docker Hub の各リポジトリの画面で Overview に貼り直します。短い説明(100文字以内)は次のとおりです
+  - `mtakemi/litevoteboard`: `提案に賛成・反対とコメントを付けられる軽量Webサービス(アプリ)。-web と同じバージョンで使う`
+  - `mtakemi/litevoteboard-web`: `LiteVoteBoard の nginx と静的ファイル。mtakemi/litevoteboard と同じバージョンで使う`
 
 ### 初期管理者
 
