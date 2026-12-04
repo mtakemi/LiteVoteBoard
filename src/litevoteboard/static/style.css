@@ -80,6 +80,7 @@ button.link {
 }
 
 .languages { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; }
+.site-footer .source { margin: 8px 0 0; }
 .languages button[aria-current] { color: var(--text); font-weight: 600; text-decoration: none; }
 
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }

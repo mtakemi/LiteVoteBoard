@@ -2,14 +2,30 @@
 #   web: 静的ファイルと設定を焼き込んだ nginx   (docker build --target web .)
 #   app: Python アプリ本体                       (docker build --target app . / 既定)
 # アプリが付ける静的ファイルのハッシュ付きURLと nginx の中身が一致するよう、同じソースから作る。
+# Docker Hub 向けのビルドと push は docker-bake.hcl で行う(docs/setup.md 参照)。
+
+# イメージに付けるバージョン(docker-bake.hcl から渡す。手元でのビルドは dev)
+ARG VERSION=dev
 
 # --- nginx ---------------------------------------------------------------
 FROM nginx:1.27-alpine AS web
+ARG VERSION
+LABEL org.opencontainers.image.title="LiteVoteBoard" \
+      org.opencontainers.image.description="提案に投票・コメントできる、静的HTMLキャッシュ付きの軽量Webサービス" \
+      org.opencontainers.image.source="https://github.com/mtakemi/LiteVoteBoard" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}"
 COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
 COPY src/litevoteboard/static /srv/static
 
 # --- アプリ ---------------------------------------------------------------
 FROM python:3.13-slim AS app
+ARG VERSION
+LABEL org.opencontainers.image.title="LiteVoteBoard" \
+      org.opencontainers.image.description="提案に投票・コメントできる、静的HTMLキャッシュ付きの軽量Webサービス" \
+      org.opencontainers.image.source="https://github.com/mtakemi/LiteVoteBoard" \
+      org.opencontainers.image.licenses="MIT" \
+      org.opencontainers.image.version="${VERSION}"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

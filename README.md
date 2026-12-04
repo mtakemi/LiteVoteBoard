@@ -45,7 +45,7 @@ docker compose exec -T app python -m litevoteboard promote <ユーザー名>
 
 | ドキュメント | 内容 |
 | --- | --- |
-| [導入と設定](docs/setup.md) | 開発環境での起動とテスト、本番環境(`compose.prod.yaml`)、初期管理者、nginx 構成、環境変数 |
+| [導入と設定](docs/setup.md) | 開発環境での起動とテスト、本番環境(`compose.prod.yaml`・Docker Hub のイメージ)、初期管理者、nginx 構成、環境変数 |
 | [機能](docs/features.md) | 提案の状態、一覧の並び順、カテゴリ、Markdown と添付ファイル、検索、自分の投稿、投稿の編集、多言語、パスキー、ユーザー管理 |
 | [設計](docs/architecture.md) | 構成と技術選定、静的HTMLキャッシュの仕組み、言語の追加、セキュリティ上の設計、既知の制限 |
 | [プラグイン](docs/plugins.md) | プラグインの書き方と、使えるフックの一覧 |

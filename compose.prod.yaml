@@ -1,15 +1,20 @@
 # 本番用。ソースはイメージに焼き込み、外部に出すのは nginx だけ。
 #
-#   docker compose -f compose.prod.yaml up -d --build
-#   docker compose -f compose.prod.yaml exec -T app python -m litevoteboard promote <名前>
+# 使い方は2通り(どちらも設定は同じディレクトリの .env か環境変数で渡す。最低限 LVB_ORIGIN)。
+#   Docker Hub のイメージを使う: このファイルと .env だけを置き、
+#     docker compose -f compose.prod.yaml up -d
+#     (.env の LVB_VERSION でバージョンを固定する。上げるときは書き換えて pull → up -d)
+#   ソースからビルドする: リポジトリを clone し、
+#     docker compose -f compose.prod.yaml up -d --build
+#   管理者にする:
+#     docker compose -f compose.prod.yaml exec -T app python -m litevoteboard promote <名前>
 #
-# 設定は同じディレクトリの .env か環境変数で渡す(最低限 LVB_ORIGIN)。
 # 設定例は .env.example(cp .env.example .env して書き換える)。
 # HTTPS は前段のリバースプロキシ(Caddy・ロードバランサーなど)で終端し、そこから
 # LVB_BIND:LVB_PORT へ転送する想定。
 #
-# コードを更新したら --build を付けて起動し直す。静的ファイルのURLが変わるので、
-# 書き出し済みの静的HTMLはアプリの起動時に自動で消える。
+# app と web は同じバージョンの組で使う(静的ファイルのハッシュ付きURLを合わせるため)。
+# 更新すると静的ファイルのURLが変わるので、書き出し済みの静的HTMLはアプリの起動時に自動で消える。
 
 # 開発用 (compose.yaml) とコンテナ名・ボリューム・イメージが衝突しないよう、プロジェクト名を分ける
 name: litevoteboard-prod
@@ -28,7 +33,7 @@ services:
     build:
       context: .
       target: app
-    image: litevoteboard-prod-app
+    image: ${LVB_IMAGE:-mtakemi/litevoteboard}:${LVB_VERSION:-latest}
     environment:
       LVB_ORIGIN: ${LVB_ORIGIN:?LVB_ORIGIN に公開URL (https://...) を指定してください}
       LVB_SITE_NAME: ${LVB_SITE_NAME:-LiteVoteBoard}
@@ -59,7 +64,7 @@ services:
     build:
       context: .
       target: web
-    image: litevoteboard-prod-web
+    image: ${LVB_IMAGE:-mtakemi/litevoteboard}-web:${LVB_VERSION:-latest}
     depends_on:
       app:
         condition: service_healthy

@@ -31,6 +31,32 @@ docker compose run --rm -T app pytest
 本番は `compose.prod.yaml` を使います。ソースはイメージに焼き込まれ、外部に出るのは nginx だけです。
 設定は `.env` に書きます。設定例 [.env.example](../.env.example) をコピーし、最低限 `LVB_ORIGIN` を書き換えてください。
 
+### Docker Hub のイメージを使う
+
+ソースを取得せずに動かせます。必要なのは `compose.prod.yaml` と `.env` の2つだけです。
+
+```bash
+mkdir litevoteboard && cd litevoteboard
+curl -fsSLO https://raw.githubusercontent.com/mtakemi/LiteVoteBoard/main/compose.prod.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/mtakemi/LiteVoteBoard/main/.env.example
+# .env の LVB_ORIGIN などを書き換える
+docker compose -f compose.prod.yaml up -d
+```
+
+- イメージは `mtakemi/litevoteboard`(アプリ)と `mtakemi/litevoteboard-web`(nginx)の2つで、amd64 と arm64 に対応しています
+- バージョンは `.env` の `LVB_VERSION` で固定します。更新するときは書き換えてから `pull` し、`up -d` し直します。
+  アプリと nginx は必ず同じバージョンの組で使います(静的ファイルのURLを合わせるため)
+
+```bash
+docker compose -f compose.prod.yaml pull
+docker compose -f compose.prod.yaml up -d
+```
+
+- nginx の設定はイメージに焼き込まれています。変えたい場合は [deploy/nginx.conf](../deploy/nginx.conf) を取得して書き換え、
+  `compose.override.yaml` などで `/etc/nginx/conf.d/default.conf` にマウントしてください
+
+### ソースからビルドする
+
 ```bash
 cp .env.example .env
 ```
@@ -38,6 +64,25 @@ cp .env.example .env
 ```bash
 docker compose -f compose.prod.yaml up -d --build
 ```
+
+ビルドしたイメージにも Docker Hub と同じ名前(タグは `.env` の `LVB_VERSION`)が付きます。
+
+### Docker Hub に公開する(メンテナー向け)
+
+[docker-bake.hcl](../docker-bake.hcl) で、amd64 / arm64 のアプリと nginx のイメージを同じバージョンの組で作って push します。
+
+1. `pyproject.toml` の `version` を上げてコミットし、同じ番号の git タグ(例 `v0.1.0`)を付ける
+2. `docker login` する(Docker Hub のアクセストークンを使う)
+3. バージョンを指定してビルドと push を行う
+
+```powershell
+$env:VERSION = "0.1.0"
+docker buildx bake -f docker-bake.hcl --push
+```
+
+- `-f docker-bake.hcl` は省略しないでください(省略すると開発用の `compose.yaml` も読み込まれます)
+- 既定で `latest` タグも付け替えます。古い版の修正版を出すときなど、`latest` を動かしたくない場合は `$env:LATEST = "0"` を指定します
+- フォークして自分のアカウントに公開するときは `$env:REPO = "<ユーザー名>/litevoteboard"` を指定し、使う側は `.env` に `LVB_IMAGE` を書きます
 
 ### 初期管理者
 
@@ -65,7 +110,7 @@ docker compose -f compose.prod.yaml exec -T app python -m litevoteboard promote 
 - `Dockerfile` は2つのイメージを作ります。`app`(Python)と、静的ファイルと `deploy/nginx.conf` を焼き込んだ `web`(nginx)です
 - コンテナはルートファイルシステムを読み取り専用にし、権限を落として動かします。書き込むのはボリューム `litevoteboard-data`(DB・静的HTML・アップロード)だけです
 - バックアップはこのボリュームを丸ごと取ります
-- コードを更新したら `--build` を付けて起動し直します
+- ソースからビルドしている場合、コードを更新したら `--build` を付けて起動し直します
 
 ## nginx 経由で動かす(開発環境)
 

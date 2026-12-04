@@ -18,6 +18,7 @@
   "nav.login": "Log in",
   "nav.submit": "New proposal",
   "footer.language": "Language",
+  "footer.source": "Source code (GitHub)",
 
   "list.top": "Top proposals",
   "list.latest": "Latest proposals",

@@ -18,6 +18,7 @@
   "nav.login": "ログイン",
   "nav.submit": "提案する",
   "footer.language": "表示言語",
+  "footer.source": "ソースコード(GitHub)",
 
   "list.top": "人気の提案",
   "list.latest": "新着の提案",
