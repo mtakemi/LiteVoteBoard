@@ -27,19 +27,30 @@
 
 ## すぐに試す
 
-Docker があれば動きます。
+Docker があれば、ソースを取得せずに Docker Hub のイメージで動きます。
+空のフォルダーで、構成ファイル `compose.yaml` と設定ファイル `.env` を用意して起動します。
+`<パスワード>` は管理者のパスワード(8文字以上)に置き換えてください。
 
 ```bash
-docker compose up -d --build
+curl -fsSL -o compose.yaml https://raw.githubusercontent.com/mtakemi/LiteVoteBoard/main/compose.prod.yaml
+printf 'LVB_ORIGIN=http://localhost:8080\nLVB_COOKIE_SECURE=0\nLVB_ADMIN_PASSWORD=<パスワード>\n' > .env
+docker compose up -d
 ```
 
-http://127.0.0.1:8000 を開いてユーザー登録し、そのユーザーを管理者にします。
+PowerShell の場合(`curl` ではなく `curl.exe` と書きます):
 
-```bash
-docker compose exec -T app python -m litevoteboard promote <ユーザー名>
+```powershell
+curl.exe -fsSL -o compose.yaml https://raw.githubusercontent.com/mtakemi/LiteVoteBoard/main/compose.prod.yaml
+"LVB_ORIGIN=http://localhost:8080", "LVB_COOKIE_SECURE=0", "LVB_ADMIN_PASSWORD=<パスワード>" | Set-Content .env
+docker compose up -d
 ```
 
-本番環境への導入は [導入と設定](docs/setup.md) を見てください。
+http://localhost:8080 を開き、ユーザー名 `admin` と決めたパスワードでログインすると管理者として使えます。
+終わったら同じフォルダーで `docker compose down -v` を実行すると、データごと消せます。
+
+- これは手元で試すための設定です(HTTP で動かすため Cookie の Secure 属性を外しています)
+- 管理者のパスワードは `.env` とコンテナの環境変数に残ります。試した後も使い続けるなら、ログイン後にパスワードを変更し、`.env` から `LVB_ADMIN_PASSWORD` の行を消してください
+- 本番環境への導入と、ソースから動かす開発環境は [導入と設定](docs/setup.md) を見てください
 
 ## ドキュメント
 

@@ -4,6 +4,13 @@
 
 ## 開発環境での起動
 
+ソースを変更して動かす場合です。試すだけなら [README](../README.md#すぐに試す) の手順で、ソースを取得せずに動かせます。
+
+```bash
+git clone https://github.com/mtakemi/LiteVoteBoard.git
+cd LiteVoteBoard
+```
+
 ```bash
 docker compose up -d --build
 ```

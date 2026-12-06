@@ -33,6 +33,21 @@ A lightweight web service for posting proposals that people can upvote, downvote
 - 対応アーキテクチャ: `linux/amd64`, `linux/arm64`
 - タグ: バージョン番号 (`0.1.0` など) と `latest`。本番ではバージョン番号で固定することを推奨します
 
+## すぐに試す
+
+空のフォルダーで次を実行します。`<パスワード>` は管理者のパスワード(8文字以上)に置き換えてください。
+
+```bash
+curl -fsSL -o compose.yaml https://raw.githubusercontent.com/mtakemi/LiteVoteBoard/main/compose.prod.yaml
+printf 'LVB_ORIGIN=http://localhost:8080\nLVB_COOKIE_SECURE=0\nLVB_ADMIN_PASSWORD=<パスワード>\n' > .env
+docker compose up -d
+```
+
+Windows の PowerShell では [README](https://github.com/mtakemi/LiteVoteBoard#すぐに試す) の手順を使ってください。
+
+http://localhost:8080 を開き、ユーザー名 `admin` と決めたパスワードでログインします。`docker compose down -v` でデータごと消せます。
+これは HTTP で手元で試すための設定です。公開するときは次の手順で `.env` を使ってください。
+
 ## 使い方
 
 `compose.prod.yaml` と設定ファイル `.env` の2つを置いて起動します。
